@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>虫儿飞 星空播放器</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
+<style>
+/* 全局强制深空夜空，杜绝白色背景 */
+html,body{
+width:100%;
+height:100%;
+margin:0;
+padding:0;
+overflow:hidden;
+background:#030210;
+background-image:
+radial-gradient(2px 2px at 40px 60px,#fff,transparent),
+radial-gradient(1px 1px at 100px 150px,#c7d2fe,transparent),
+radial-gradient(2px 2px at 200px 90px,#fff,transparent),
+radial-gradient(1px 1px at 280px 220px,#c7d2fe,transparent);
+background-size:300px 300px;
+}
+/* 右侧歌词玻璃面板 */
+.lyric-wrap{
+background:rgba(255,255,255,0.04);
+backdrop-filter:blur(14px);
+border:1px solid rgba(200,210,255,0.1);
+}
+/* 歌词样式 */
+.line-active{
+color:#a78bfa;
+font-size:24px;
+transition:0.3s;
+}
+.line-normal{
+color:#94a3b8;
+font-size:18px;
+transition:0.3s;
+}
+/* 播放进度条 正圆滑块 */
+#progress::-webkit-slider-track{
+height:12px;
+background:rgba(255,255,255,0.18);
+border-radius:999px;
+}
+#progress::-webkit-slider-thumb{
+width:24px;
+height:24px;
+border-radius:50%;
+background:#a78bfa;
+border:2px solid #e0e7ff;
+box-shadow:0 0 10px #a78bfa90;
+cursor:pointer;
+margin-top:-6px;
+transition:0.2s;
+}
+#progress::-webkit-slider-thumb:hover{transform:scale(1.2);}
+/* 音量条 正圆滑块 */
+#volume::-webkit-slider-track{
+height:8px;
+background:rgba(255,255,255,0.18);
+border-radius:999px;
+}
+#volume::-webkit-slider-thumb{
+width:16px;
+height:16px;
+border-radius:50%;
+background:#e0e7ff;
+box-shadow:0 0 6px #e0e7ff70;
+cursor:pointer;
+margin-top:-4px;
+transition:0.2s;
+}
+#volume::-webkit-slider-thumb:hover{transform:scale(1.2);}
+/* 图标按钮样式 */
+.icon-btn{
+width:48px;
+height:48px;
+border-radius:50%;
+display:flex;
+align-items:center;
+justify-content:center;
+color:#cbd5e1;
+font-size:20px;
+transition:0.2s;
+}
+.icon-btn:hover{
+background:rgba(255,255,255,0.07);
+color:#a78bfa;
+}
+/* 播放大按钮 */
+.play-btn{
+width:80px;
+height:80px;
+border-radius:50%;
+background:#a78bfa;
+color:#030210;
+font-size:32px;
+display:flex;
+align-items:center;
+justify-content:center;
+box-shadow:0 0 18px #a78bfa60;
+transition:0.2s;
+}
+.play-btn:hover{transform:scale(1.05);opacity:0.92;}
+</style>
+</head>
+<body class="flex">
+<!-- 左侧控制区 -->
+<div class="w-1/2 h-screen flex flex-col justify-center items-center gap-10 px-10">
+<h1 class="text-[#e0e7ff] text-4xl tracking-widest">虫儿飞</h1>
+<!-- 播放进度 -->
+<div class="w-full max-w-lg">
+<input id="progress" type="range" min="0" max="100" value="0" class="w-full">
+<div class="flex justify-between text-sm text-slate-400 mt-3">
+<span id="now">00:00</span>
+<span id="total">00:00</span>
+</div>
+</div>
+<!-- 功能按钮 -->
+<div class="flex gap-5 items-center">
+<button class="icon-btn" id="restart"><i class="fa fa-step-backward"></i></button>
+<button class="icon-btn" id="loop"><i class="fa fa-repeat"></i></button>
+<button class="play-btn" id="play"><i class="fa fa-play"></i></button>
+<button class="icon-btn" id="mute"><i class="fa fa-volume-up"></i></button>
+</div>
+<!-- 音量条 -->
+<div class="flex items-center gap-3 w-full max-w-md">
+<i class="fa fa-volume-down text-slate-400 text-xl"></i>
+<input id="volume" type="range" min="0" max="100" value="80" class="flex-1">
+<i class="fa fa-volume-up text-slate-400 text-xl"></i>
+</div>
+</div>
+<!-- 右侧歌词 -->
+<div class="w-1/2 h-screen flex items-center justify-center p-8">
+<div class="lyric-wrap w-full h-[85vh] overflow-y-auto py-8 px-6 text-center space-y-6" id="lyricBox"></div>
+</div>
+<audio id="audio" src="chongerfei.mp3">
+<script>
+const lyricList = [
+[0,"虫儿飞"],
+[10,"黑黑的天空低垂"],
+[15,"亮亮的繁星相随"],
+[20,"虫儿飞 虫儿飞"],
+[25,"你在思念谁"],
+[31,"天上的星星流泪"],
+[36,"地上的玫瑰枯萎"],
+[41,"冷风吹 冷风吹"],
+[46,"只要有 你陪"],
+[51,"虫儿飞 花儿睡"],
+[56,"一双又一对才美"],
+[61,"不怕天黑"],
+[65,"只怕心碎"],
+[69,"不管累不累"],
+[73,"也不管东南西北"]
+];
+const audio = document.getElementById("audio");
+const progress = document.getElementById("progress");
+const nowTime = document.getElementById("now");
+const totalTime = document.getElementById("total");
+const volume = document.getElementById("volume");
+const lyricBox = document.getElementById("lyricBox");
+const playBtn = document.getElementById("play");
+const restartBtn = document.getElementById("restart");
+const loopBtn = document.getElementById("loop");
+const muteBtn = document.getElementById("mute");
+// 渲染全部歌词
+function renderLyric(){
+let html = "";
+lyricList.forEach(item=>{
+html += `<div class="line-normal">${item[1]}</div>`;
+})
+lyricBox.innerHTML = html;
+}
+renderLyric();
+// 秒转时分
+function formatTime(s){
+let m = Math.floor(s/60).toString().padStart(2,"0");
+let sec = Math.floor(s%60).toString().padStart(2,"0");
+return `${m}:${sec}`;
+}
+// 播放暂停
+playBtn.onclick = ()=>{
+if(audio.paused){
+audio.play();
+playBtn.innerHTML = `<i class="fa fa-pause"></i>`;
+}else{
+audio.pause();
+playBtn.innerHTML = `<i class="fa fa-play"></i>`;
+}
+}
+// 从头播放
+restartBtn.onclick = ()=>{
+audio.currentTime = 0;
+changeLight(0);
+}
+// 加载歌曲时长
+audio.onloadedmetadata = ()=>{
+totalTime.innerText = formatTime(audio.duration);
+progress.max = audio.duration;
+}
+// 实时更新进度
+audio.ontimeupdate = ()=>{
+let t = audio.currentTime;
+progress.value = t;
+nowTime.innerText = formatTime(t);
+changeLight(t);
+}
+// 拖动进度跳转
+progress.oninput = ()=>{
+audio.currentTime = progress.value;
+}
+// 音量调节
+volume.oninput = ()=>{
+audio.volume = volume.value / 100;
+muteBtn.innerHTML = audio.volume === 0 ? `<i class="fa fa-volume-off"></i>` : `<i class="fa fa-volume-up"></i>`;
+}
+// 静音切换
+let saveVol = 0.8;
+muteBtn.onclick = ()=>{
+if(audio.volume > 0){
+saveVol = audio.volume;
+audio.volume = 0;
+volume.value = 0;
+muteBtn.innerHTML = `<i class="fa fa-volume-off"></i>`;
+}else{
+audio.volume = saveVol;
+volume.value = saveVol * 100;
+muteBtn.innerHTML = `<i class="fa fa-volume-up"></i>`;
+}
+}
+// 循环开关
+let loopStatus = false;
+loopBtn.onclick = ()=>{
+loopStatus = !loopStatus;
+audio.loop = loopStatus;
+loopBtn.style.color = loopStatus ? "#a78bfa" : "#cbd5e1";
+}
+// 播放结束重置
+audio.onended = ()=>{
+if(!loopStatus){
+audio.currentTime = 0;
+playBtn.innerHTML = `<i class="fa fa-play"></i>`;
+changeLight(0);
+}
+}
+// 切换高亮歌词
+function changeLight(time){
+const lines = lyricBox.querySelectorAll("div");
+let targetIdx = 0;
+for(let i=0;i<lyricList.length;i++){
+if(time >= lyricList[i][0]) targetIdx = i;
+}
+lines.forEach(item=>item.className = "line-normal");
+lines[targetIdx].className = "line-active";
+}
+</script>
+</body>
+</html>
